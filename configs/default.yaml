@@ -1,0 +1,21 @@
+# default config for pet
+db:
+  path: runs.db
+
+llm:
+  default_provider: openai
+  openai:
+    model: gpt-3.5-turbo
+    temperature: 0.0
+    max_tokens: 256
+  anthropic:
+    model: claude-instant-1
+    max_tokens: 256
+
+runner:
+  concurrency: 4
+  rate_limit_per_min: 60
+  retry: 3
+
+eval:
+  default_metric: exact_match
