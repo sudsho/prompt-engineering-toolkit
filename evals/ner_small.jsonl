@@ -1,0 +1,8 @@
+{"text": "Tim Cook announced new products at Apple's event in Cupertino.", "label": {"people": ["Tim Cook"], "orgs": ["Apple"], "locations": ["Cupertino"]}}
+{"text": "Sundar Pichai met with the EU regulators in Brussels.", "label": {"people": ["Sundar Pichai"], "orgs": ["EU"], "locations": ["Brussels"]}}
+{"text": "Microsoft is expanding its operations in Hyderabad next year.", "label": {"people": [], "orgs": ["Microsoft"], "locations": ["Hyderabad"]}}
+{"text": "Elon Musk visited the Tesla factory in Berlin last weekend.", "label": {"people": ["Elon Musk"], "orgs": ["Tesla"], "locations": ["Berlin"]}}
+{"text": "Mary Barra spoke about GM's electric vehicle plans in Detroit.", "label": {"people": ["Mary Barra"], "orgs": ["GM"], "locations": ["Detroit"]}}
+{"text": "OpenAI hired several researchers from DeepMind in 2022.", "label": {"people": [], "orgs": ["OpenAI", "DeepMind"], "locations": []}}
+{"text": "Marie Curie taught at the University of Paris for many years.", "label": {"people": ["Marie Curie"], "orgs": ["University of Paris"], "locations": ["Paris"]}}
+{"text": "The Fed announced a rate decision from Washington this morning.", "label": {"people": [], "orgs": ["Fed"], "locations": ["Washington"]}}
