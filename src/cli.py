@@ -87,10 +87,7 @@ def cmd_run(ctx, template_path, evalset_path, provider, model, metric,
     p_kw = dict(p_cfg)
     if model:
         p_kw["model"] = model
-    p_kw.pop("model", None) if not model else None
-    if model:
-        p_kw["model"] = model
-    prov = get_provider(provider, **{k: v for k, v in p_kw.items() if k != "model"} | ({"model": model} if model else {}))
+    prov = get_provider(provider, **p_kw)
     examples = load_jsonl(evalset_path)
     pr = store.upsert_prompt(tpl.name, tpl.source)
     run_row = store.create_run(
@@ -117,6 +114,80 @@ def cmd_run(ctx, template_path, evalset_path, provider, model, metric,
     CONSOLE.print("[bold green]run %d[/] %s on %s -> %s mean=%.3f (n=%d)" % (
         run_row.id, tpl.name, os.path.basename(evalset_path), metric,
         agg["mean"], agg["n"]))
+
+
+@cli.command("ab")
+@click.argument("a_path")
+@click.argument("b_path")
+@click.argument("evalset_path")
+@click.option("--provider", default=None)
+@click.option("--model", default=None)
+@click.option("--metric", default=None)
+@click.option("--target-key", default="label", show_default=True)
+@click.option("--concurrency", default=None, type=int)
+@click.option("--rate", "rate_per_min", default=None, type=int)
+@click.pass_context
+def cmd_ab(ctx, a_path, b_path, evalset_path, provider, model, metric,
+           target_key, concurrency, rate_per_min):
+    """A/B compare two prompt templates on the same eval set."""
+    cfg = ctx.obj["cfg"]
+    store = ctx.obj["store"]
+    provider = provider or cfg.get("llm", {}).get("default_provider", "openai")
+    p_cfg = cfg.get("llm", {}).get(provider, {}) or {}
+    model = model or p_cfg.get("model")
+    metric = metric or cfg.get("eval", {}).get("default_metric", "exact_match")
+    concurrency = concurrency or cfg.get("runner", {}).get("concurrency", 4)
+    rate_per_min = rate_per_min or cfg.get("runner", {}).get("rate_limit_per_min", 60)
+
+    tpl_a = PromptTemplate.from_file(a_path)
+    tpl_b = PromptTemplate.from_file(b_path)
+    examples = load_jsonl(evalset_path)
+    p_kw = dict(p_cfg)
+    if model:
+        p_kw["model"] = model
+    results = {}
+    for tag, tpl in [("A", tpl_a), ("B", tpl_b)]:
+        prov = get_provider(provider, **p_kw)
+        pr = store.upsert_prompt(tpl.name, tpl.source)
+        run_row = store.create_run(
+            prompt_id=pr.id, evalset=os.path.basename(evalset_path),
+            provider=provider, model=model or "", notes="ab:%s" % tag,
+        )
+        rows = run_sync(
+            prov, tpl, examples,
+            store=store, run=run_row,
+            concurrency=concurrency, rate_per_min=rate_per_min,
+            target_key=target_key,
+        )
+        scores = []
+        for r in rows:
+            if r["error"] or r["target"] is None:
+                scores.append(0.0)
+            else:
+                scores.append(score(metric, r["output"], r["target"]))
+        store.finish_run(run_row.id, status="done")
+        results[tag] = {
+            "name": tpl.name, "run_id": run_row.id,
+            "agg": aggregate(scores),
+        }
+
+    table = Table(title="A/B compare (%s, %s)" % (metric, os.path.basename(evalset_path)))
+    table.add_column("variant")
+    table.add_column("template")
+    table.add_column("run_id", justify="right")
+    table.add_column("n", justify="right")
+    table.add_column("mean", justify="right")
+    table.add_column("stderr", justify="right")
+    for tag in ("A", "B"):
+        r = results[tag]
+        table.add_row(tag, r["name"], str(r["run_id"]),
+                      str(r["agg"]["n"]),
+                      "%.3f" % r["agg"]["mean"],
+                      "%.3f" % r["agg"]["stderr"])
+    CONSOLE.print(table)
+    delta = results["B"]["agg"]["mean"] - results["A"]["agg"]["mean"]
+    winner = "B" if delta > 0 else ("A" if delta < 0 else "tie")
+    CONSOLE.print("[bold]delta (B - A) = %+.3f, winner: %s[/]" % (delta, winner))
 
 
 @cli.command("ls")
