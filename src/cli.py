@@ -212,5 +212,59 @@ def cmd_ls(ctx):
     CONSOLE.print(table)
 
 
+@cli.command("eval")
+@click.argument("run_id", type=int)
+@click.option("--metric", default=None)
+@click.pass_context
+def cmd_eval(ctx, run_id, metric):
+    """Score (or re-score) a stored run with the chosen metric."""
+    cfg = ctx.obj["cfg"]
+    store = ctx.obj["store"]
+    metric = metric or cfg.get("eval", {}).get("default_metric", "exact_match")
+    rows = store.results_for(run_id)
+    if not rows:
+        click.echo("no results for run %d" % run_id, err=True)
+        sys.exit(1)
+    scores = []
+    for row in rows:
+        if row.error or row.target is None:
+            scores.append(0.0)
+            continue
+        scores.append(score(metric, row.output, row.target))
+    agg = aggregate(scores)
+    CONSOLE.print("[bold]run %d[/] metric=%s mean=%.3f stderr=%.3f n=%d" % (
+        run_id, metric, agg["mean"], agg["stderr"], agg["n"]))
+
+
+@cli.command("export")
+@click.argument("run_id", type=int)
+@click.option("--csv", "csv_path", default=None,
+              help="output csv path (default: stdout)")
+@click.pass_context
+def cmd_export(ctx, run_id, csv_path):
+    """Export per-example results for a run to CSV."""
+    import csv as _csv
+    store = ctx.obj["store"]
+    rows = store.results_for(run_id)
+    headers = ["idx", "input", "output", "target", "score",
+               "latency_ms", "tokens_in", "tokens_out", "error"]
+    if csv_path:
+        fh = open(csv_path, "w", newline="", encoding="utf-8")
+    else:
+        fh = sys.stdout
+    try:
+        w = _csv.writer(fh)
+        w.writerow(headers)
+        for r in rows:
+            w.writerow([
+                r.idx, r.input_json, r.output, r.target, r.score,
+                r.latency_ms, r.tokens_in, r.tokens_out, r.error,
+            ])
+    finally:
+        if csv_path:
+            fh.close()
+            click.echo("wrote %s" % csv_path)
+
+
 if __name__ == "__main__":
     cli()
