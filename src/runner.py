@@ -47,29 +47,39 @@ def load_jsonl(path):
     return out
 
 
-async def _one(provider, template, sem, bucket, idx, ex, target_key):
+async def _call_with_retry(provider, prompt, retry, base_delay=1.0):
+    last_err = None
+    for attempt in range(retry + 1):
+        try:
+            return await provider.acomplete(prompt), None
+        except Exception as e:  # noqa: BLE001
+            last_err = "%s: %s" % (type(e).__name__, e)
+            if attempt >= retry:
+                break
+            # Exponential backoff with a small jitter slot.
+            delay = base_delay * (2 ** attempt)
+            await asyncio.sleep(delay)
+    return None, last_err
+
+
+async def _one(provider, template, sem, bucket, idx, ex, target_key, retry):
     async with sem:
         await bucket.take(1)
-        # Build the kwargs for the template from `ex`, but skip the target.
         ctx = {k: v for k, v in ex.items() if k != target_key}
         prompt = template.render(**ctx)
         t0 = time.time()
-        try:
-            resp = await provider.acomplete(prompt)
-            err = None
-        except Exception as e:  # noqa: BLE001
-            resp = None
-            err = "%s: %s" % (type(e).__name__, e)
+        resp, err = await _call_with_retry(provider, prompt, retry=retry)
         latency_ms = int((time.time() - t0) * 1000)
         return idx, ex, resp, err, latency_ms
 
 
 async def run_async(provider, template, examples, store=None, run=None,
-                    concurrency=4, rate_per_min=60, target_key="label"):
+                    concurrency=4, rate_per_min=60, target_key="label",
+                    retry=3):
     sem = asyncio.Semaphore(concurrency)
     bucket = TokenBucket(rate_per_min)
     tasks = [
-        _one(provider, template, sem, bucket, i, ex, target_key)
+        _one(provider, template, sem, bucket, i, ex, target_key, retry)
         for i, ex in enumerate(examples)
     ]
     rows = []
