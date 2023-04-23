@@ -111,6 +111,22 @@ class Store(object):
             s.add(r)
             s.commit()
 
+    def update_score(self, run_id, idx, score):
+        """Persist a computed score on a stored Result row."""
+        with self.session() as s:
+            row = s.exec(
+                select(Result).where(
+                    (Result.run_id == run_id) & (Result.idx == idx)
+                )
+            ).first()
+            if row is None:
+                return None
+            row.score = float(score) if score is not None else None
+            s.add(row)
+            s.commit()
+            s.refresh(row)
+            return row
+
     def list_runs(self):
         with self.session() as s:
             return list(s.exec(select(Run).order_by(Run.created_at.desc())))

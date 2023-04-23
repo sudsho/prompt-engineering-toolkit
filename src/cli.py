@@ -101,14 +101,18 @@ def cmd_run(ctx, template_path, evalset_path, provider, model, metric,
         target_key=target_key,
     )
     # Score after the fact so metric choice is decoupled from generation.
+    # Also persist the per-row score so `pet export` shows it.
     scores = []
     for r in rows:
         if r["error"]:
             scores.append(0.0)
+            store.update_score(run_row.id, r["idx"], 0.0)
             continue
-        s = score(metric, r["output"], r["target"]) if r["target"] is not None else None
-        if s is not None:
-            scores.append(s)
+        if r["target"] is None:
+            continue
+        s = score(metric, r["output"], r["target"])
+        scores.append(s)
+        store.update_score(run_row.id, r["idx"], s)
     agg = aggregate(scores)
     store.finish_run(run_row.id, status="done")
     CONSOLE.print("[bold green]run %d[/] %s on %s -> %s mean=%.3f (n=%d)" % (
@@ -229,8 +233,11 @@ def cmd_eval(ctx, run_id, metric):
     for row in rows:
         if row.error or row.target is None:
             scores.append(0.0)
+            store.update_score(run_id, row.idx, 0.0)
             continue
-        scores.append(score(metric, row.output, row.target))
+        s = score(metric, row.output, row.target)
+        scores.append(s)
+        store.update_score(run_id, row.idx, s)
     agg = aggregate(scores)
     CONSOLE.print("[bold]run %d[/] metric=%s mean=%.3f stderr=%.3f n=%d" % (
         run_id, metric, agg["mean"], agg["stderr"], agg["n"]))

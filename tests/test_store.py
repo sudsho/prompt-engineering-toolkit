@@ -47,3 +47,15 @@ def test_results_round_trip(tmp_path):
     by_idx = {row.idx: row for row in rows}
     assert by_idx[0].output == "ok"
     assert by_idx[1].output == "bad"
+
+
+def test_update_score_persists(tmp_path):
+    s = _store(tmp_path)
+    p = s.upsert_prompt("p", "{{ x }}")
+    r = s.create_run(prompt_id=p.id, evalset="x.jsonl",
+                     provider="echo", model="echo")
+    s.add_result(run_id=r.id, idx=0, input_json='{"x":1}',
+                 output="ok", target="ok")
+    s.update_score(r.id, 0, 1.0)
+    rows = s.results_for(r.id)
+    assert rows[0].score == 1.0
