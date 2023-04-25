@@ -45,3 +45,34 @@ def test_pet_ls_empty(tmp_path):
     assert res.exit_code == 0
     # Header row should still print even with no runs.
     assert "runs" in res.output.lower()
+
+
+def test_pet_run_with_echo_provider(tmp_path):
+    runner = CliRunner()
+    cfg = tmp_path / "configs" / "default.yaml"
+    cfg.parent.mkdir(parents=True)
+    cfg.write_text(
+        "db:\n  path: %s\n"
+        "llm:\n  default_provider: echo\n"
+        "  echo:\n    model: echo\n"
+        "runner:\n  concurrency: 1\n  rate_limit_per_min: 6000\n"
+        "eval:\n  default_metric: contains\n"
+        % str(tmp_path / "runs.db")
+    )
+    tpl = tmp_path / "prompts" / "echo.j2"
+    tpl.parent.mkdir(parents=True)
+    tpl.write_text("Q: {{ q }}", encoding="utf-8")
+    evalset = tmp_path / "evals" / "small.jsonl"
+    evalset.parent.mkdir(parents=True)
+    evalset.write_text(
+        '{"q": "alpha", "label": "alpha"}\n'
+        '{"q": "beta",  "label": "beta"}\n',
+        encoding="utf-8",
+    )
+    res = runner.invoke(
+        cli,
+        ["--config", str(cfg), "run", str(tpl), str(evalset),
+         "--provider", "echo", "--metric", "contains"],
+    )
+    assert res.exit_code == 0, res.output
+    assert "mean=" in res.output
