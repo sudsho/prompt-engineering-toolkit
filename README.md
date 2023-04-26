@@ -27,7 +27,7 @@ You want to know: which prompt is best on this dataset, by what margin?
 - the runner takes a template + eval set + provider, makes async calls with
   rate limiting, and writes raw outputs to sqlite
 - the eval module scores outputs against `target` using one of: exact match,
-  contains, regex, embedding cosine, or a custom python function
+  contains, regex, embedding cosine, BLEU, or a custom python function
 - A/B compare picks the better prompt and reports the delta
 
 ## Metrics
@@ -36,6 +36,7 @@ You want to know: which prompt is best on this dataset, by what margin?
 - `contains` - target substring is in output
 - `regex` - output matches a pattern
 - `semantic` - embedding cosine similarity (uses OpenAI ada-002)
+- `bleu` - small standalone BLEU (corpus-of-one)
 - `custom` - point at a `module:fn` for any python callable
 
 ## Providers
@@ -43,8 +44,9 @@ You want to know: which prompt is best on this dataset, by what margin?
 - OpenAI (chat completions)
 - Anthropic (`claude-instant`, `claude-1`)
 - HuggingFace inference API (optional)
+- echo (for tests / local dry runs)
 
-## CLI (planned)
+## CLI
 
 ```
 pet new <template-name>          # scaffold a new prompt template
@@ -73,16 +75,59 @@ src/          # python source
     local.py
 tests/
 notebooks/
+ci/           # CI config example (copy to .github/workflows/)
+Dockerfile
 ```
 
 ## Setup
 
 ```
 pip install -r requirements.txt
+pip install -e .
 cp .env.example .env  # fill in keys
 ```
 
+## Quickstart
+
+```bash
+# 1. write or pick a template
+pet new classify_sentiment
+
+# 2. run it on the bundled small eval set
+pet run prompts/classify_sentiment_v1.j2 evals/sentiment_small.jsonl \
+    --provider openai --metric contains
+
+# 3. add a v2 and A/B
+pet ab prompts/classify_sentiment_v1.j2 prompts/classify_sentiment_v2.j2 \
+    evals/sentiment_small.jsonl --metric contains
+
+# 4. inspect / export
+pet ls
+pet export 1 --csv runs/run_1.csv
+```
+
+## Docker
+
+```
+docker build -t pet .
+docker run --rm \
+    -e OPENAI_API_KEY=$OPENAI_API_KEY \
+    -v "$PWD/runs:/app/runs" \
+    pet run prompts/classify_sentiment_v1.j2 evals/sentiment_small.jsonl
+```
+
+The image installs `pet` in editable mode and uses `pet` as its entrypoint.
+
+## Tests
+
+```
+pytest -q tests/
+```
+
+The CI config lives at `ci/test.yml.example`; copy it to
+`.github/workflows/test.yml` once your account has the `workflow` token scope.
+
 ## Status
 
-Early days. The template engine and sqlite store work. Runner and CLI in
-progress.
+Template engine, sqlite store, async runner, A/B compare, and CLI all
+working. Tested with OpenAI 0.27 and Anthropic 0.2.10.
