@@ -1,8 +1,5 @@
 """OpenAI provider adapter."""
 
-import os
-import time
-
 from .base import LLMResponse, Provider, env_key
 
 
@@ -22,7 +19,6 @@ class OpenAIProvider(Provider):
 
     def complete(self, prompt, **kw):
         oai = self._client()
-        t0 = time.time()
         resp = oai.ChatCompletion.create(
             model=self.model,
             messages=[{"role": "user", "content": prompt}],

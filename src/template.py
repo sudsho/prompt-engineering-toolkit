@@ -1,20 +1,15 @@
 """Jinja2-backed prompt template wrapper."""
 
 import os
-import re
-from typing import Any, Dict, List, Optional
 
-from jinja2 import Environment, FileSystemLoader, StrictUndefined, meta
-
-
-_VAR_RE = re.compile(r"\{\{\s*(\w+)")
+from jinja2 import Environment, StrictUndefined, meta
 
 
 class PromptTemplate(object):
     """A Jinja2 template with variable validation.
 
-    The template can be loaded from a file under a templates dir, or built
-    from a raw string. Calling `.render(**ctx)` returns the formatted prompt.
+    The template can be loaded from a file, or built from a raw string.
+    Calling `.render(**ctx)` returns the formatted prompt.
     """
 
     def __init__(self, name, source, env=None):
@@ -45,13 +40,8 @@ class PromptTemplate(object):
         return "PromptTemplate(name=%r, vars=%r)" % (self.name, self.variables)
 
 
-def _make_env(templates_dir=None):
-    if templates_dir and os.path.isdir(templates_dir):
-        loader = FileSystemLoader(templates_dir)
-    else:
-        loader = None
+def _make_env():
     return Environment(
-        loader=loader,
         undefined=StrictUndefined,
         keep_trailing_newline=True,
         autoescape=False,

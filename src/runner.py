@@ -34,6 +34,7 @@ class TokenBucket(object):
         await asyncio.sleep(max(0.0, wait))
         async with self._lock:
             self.tokens = 0.0
+            self.last = time.monotonic()
 
 
 def load_jsonl(path):
@@ -56,7 +57,7 @@ async def _call_with_retry(provider, prompt, retry, base_delay=1.0):
             last_err = "%s: %s" % (type(e).__name__, e)
             if attempt >= retry:
                 break
-            # Exponential backoff with a small jitter slot.
+            # Exponential backoff.
             delay = base_delay * (2 ** attempt)
             await asyncio.sleep(delay)
     return None, last_err

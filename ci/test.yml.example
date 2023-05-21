@@ -1,6 +1,3 @@
-# GitHub Actions config for `pet`. Copy to .github/workflows/test.yml.
-# Kept as an example here so the repo doesn't require the `workflow` PAT scope.
-
 name: tests
 
 on:

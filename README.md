@@ -18,32 +18,29 @@ You have:
 - two or more candidate prompts
 - access to OpenAI / Anthropic APIs
 
-You want to know: which prompt is best on this dataset, by what margin?
+You want to know: which prompt is best on this dataset, by what margin.
 
 ## Approach
 
 - prompts live as Jinja2 `.j2` templates under `prompts/`
 - eval sets live as JSONL under `evals/` with one example per line
-- the runner takes a template + eval set + provider, makes async calls with
-  rate limiting, and writes raw outputs to sqlite
+- the runner takes a template + eval set + provider, makes async calls with a
+  concurrency semaphore and a token-bucket rate limiter, and writes raw
+  outputs to sqlite
 - the eval module scores outputs against `target` using one of: exact match,
-  contains, regex, embedding cosine, BLEU, or a custom python function
-- A/B compare picks the better prompt and reports the delta
+  contains substring, or regex match
+- A/B compare picks the better prompt on that metric and reports the delta
 
 ## Metrics
 
-- `exact_match` - output stripped == target
+- `exact_match` - output stripped == target (case-insensitive)
 - `contains` - target substring is in output
 - `regex` - output matches a pattern
-- `semantic` - embedding cosine similarity (uses OpenAI ada-002)
-- `bleu` - small standalone BLEU (corpus-of-one)
-- `custom` - point at a `module:fn` for any python callable
 
 ## Providers
 
 - OpenAI (chat completions)
 - Anthropic (`claude-instant`, `claude-1`)
-- HuggingFace inference API (optional)
 - echo (for tests / local dry runs)
 
 ## CLI
@@ -76,7 +73,6 @@ src/          # python source
 tests/
 notebooks/
 ci/           # CI config example (copy to .github/workflows/)
-Dockerfile
 ```
 
 ## Setup
@@ -106,18 +102,6 @@ pet ls
 pet export 1 --csv runs/run_1.csv
 ```
 
-## Docker
-
-```
-docker build -t pet .
-docker run --rm \
-    -e OPENAI_API_KEY=$OPENAI_API_KEY \
-    -v "$PWD/runs:/app/runs" \
-    pet run prompts/classify_sentiment_v1.j2 evals/sentiment_small.jsonl
-```
-
-The image installs `pet` in editable mode and uses `pet` as its entrypoint.
-
 ## Tests
 
 ```
@@ -125,9 +109,10 @@ pytest -q tests/
 ```
 
 The CI config lives at `ci/test.yml.example`; copy it to
-`.github/workflows/test.yml` once your account has the `workflow` token scope.
+`.github/workflows/test.yml` to run it on GitHub Actions.
 
 ## Status
 
-Template engine, sqlite store, async runner, A/B compare, and CLI all
-working. Tested with OpenAI 0.27 and Anthropic 0.2.10.
+Personal toolkit, small scope. The bundled eval sets are tiny (12 sentiment,
+8 NER examples) and only exist to smoke-test the pipeline end to end; the
+walkthrough notebook exercises the echo provider so it runs offline.

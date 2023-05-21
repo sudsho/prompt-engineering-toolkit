@@ -13,7 +13,7 @@ from .eval import aggregate, score
 from .llm import get_provider
 from .runner import load_jsonl, run as run_sync
 from .store import Store
-from .template import PromptTemplate, load_dir
+from .template import PromptTemplate
 
 
 CONSOLE = Console()
@@ -63,7 +63,7 @@ def cmd_new(name, templates_dir):
 @cli.command("run")
 @click.argument("template_path")
 @click.argument("evalset_path")
-@click.option("--provider", default=None, help="provider name (openai|anthropic|hf|echo)")
+@click.option("--provider", default=None, help="provider name (openai|anthropic|echo)")
 @click.option("--model", default=None)
 @click.option("--metric", default=None)
 @click.option("--target-key", default="label", show_default=True)
@@ -167,8 +167,11 @@ def cmd_ab(ctx, a_path, b_path, evalset_path, provider, model, metric,
         for r in rows:
             if r["error"] or r["target"] is None:
                 scores.append(0.0)
+                store.update_score(run_row.id, r["idx"], 0.0)
             else:
-                scores.append(score(metric, r["output"], r["target"]))
+                s = score(metric, r["output"], r["target"])
+                scores.append(s)
+                store.update_score(run_row.id, r["idx"], s)
         store.finish_run(run_row.id, status="done")
         results[tag] = {
             "name": tpl.name, "run_id": run_row.id,

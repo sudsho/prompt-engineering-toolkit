@@ -39,5 +39,5 @@ class AnthropicProvider(Provider):
         return LLMResponse(text=text, raw=resp)
 
     async def acomplete(self, prompt, **kw):
-        # The 0.2.x SDK is sync-only; emulate async with an executor in runner.
+        # The 0.2.x SDK is sync-only; this call blocks the event loop.
         return self.complete(prompt, **kw)

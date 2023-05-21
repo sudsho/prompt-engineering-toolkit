@@ -11,7 +11,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends gcc \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt setup.py ./
+COPY requirements.txt setup.py README.md ./
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
 COPY src ./src

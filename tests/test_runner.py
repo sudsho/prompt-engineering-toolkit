@@ -69,8 +69,6 @@ def test_runner_gives_up_after_retries():
 
 
 def test_token_bucket_rate_limits():
-    # CI was flaky on this. Bump the rate up so the math is less twitchy
-    # and only assert a generous lower bound (not a tight window).
     async def go():
         tb = TokenBucket(rate_per_min=240, capacity=2)  # ~4/sec
         t0 = time.monotonic()
@@ -79,5 +77,5 @@ def test_token_bucket_rate_limits():
         return time.monotonic() - t0
     elapsed = asyncio.run(go())
     # 2 tokens are immediate, then 4 more at ~0.25s each = >= ~1.0s.
-    # Use a loose floor so a slow CI worker doesn't trip us.
-    assert elapsed >= 0.6
+    # Use a slightly loose floor so a slow CI worker doesn't trip us.
+    assert elapsed >= 0.9

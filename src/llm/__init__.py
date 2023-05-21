@@ -2,13 +2,12 @@
 
 from .openai import OpenAIProvider
 from .anthropic import AnthropicProvider
-from .local import HFProvider, EchoProvider
+from .local import EchoProvider
 
 
 _REGISTRY = {
     "openai": OpenAIProvider,
     "anthropic": AnthropicProvider,
-    "hf": HFProvider,
     "echo": EchoProvider,
 }
 
@@ -19,5 +18,5 @@ def get_provider(name, **kw):
     return _REGISTRY[name](**kw)
 
 
-__all__ = ["OpenAIProvider", "AnthropicProvider", "HFProvider", "EchoProvider",
+__all__ = ["OpenAIProvider", "AnthropicProvider", "EchoProvider",
            "get_provider"]

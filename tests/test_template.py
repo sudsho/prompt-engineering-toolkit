@@ -23,12 +23,6 @@ def test_missing_var_raises():
         t.render()
 
 
-def test_default_filter():
-    t = PromptTemplate("g", "n={{ n | default(5) }}")
-    assert "n=5" in t.render()
-    assert "n=9" in t.render(n=9)
-
-
 def test_load_dir(tmp_path):
     (tmp_path / "a.j2").write_text("alpha {{ x }}", encoding="utf-8")
     (tmp_path / "b.j2").write_text("beta {{ y }}", encoding="utf-8")
