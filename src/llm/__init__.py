@@ -2,13 +2,14 @@
 
 from .openai import OpenAIProvider
 from .anthropic import AnthropicProvider
-from .local import EchoProvider
+from .local import EchoProvider, MockProvider
 
 
 _REGISTRY = {
     "openai": OpenAIProvider,
     "anthropic": AnthropicProvider,
     "echo": EchoProvider,
+    "mock": MockProvider,
 }
 
 
@@ -19,4 +20,4 @@ def get_provider(name, **kw):
 
 
 __all__ = ["OpenAIProvider", "AnthropicProvider", "EchoProvider",
-           "get_provider"]
+           "MockProvider", "get_provider"]

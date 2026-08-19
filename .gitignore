@@ -17,3 +17,9 @@ data/raw/
 data/processed/
 mlruns/
 wandb/
+
+# run artifacts
+runs.db
+*.db
+runs/
+.pet_smoke/

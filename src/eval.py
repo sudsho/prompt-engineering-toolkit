@@ -25,10 +25,25 @@ def regex(output, target, pattern=None, **_):
     return 1.0 if re.search(p, output or "") else 0.0
 
 
+def length(output, target=None, min_chars=1, max_chars=None, **_):
+    """Well-formedness check: 1.0 if the output length is within bounds.
+
+    Useful for catching empty or runaway outputs regardless of content. The
+    `target` is ignored so it can score free-form generations.
+    """
+    n = len((output or "").strip())
+    if n < min_chars:
+        return 0.0
+    if max_chars is not None and n > max_chars:
+        return 0.0
+    return 1.0
+
+
 METRICS = {
     "exact_match": exact_match,
     "contains": contains,
     "regex": regex,
+    "length": length,
 }
 
 

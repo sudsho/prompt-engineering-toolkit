@@ -3,6 +3,82 @@
 A small toolkit for managing LLM prompts as templates, running them across a
 labeled eval set, and comparing two prompt variants on the same data (A/B).
 
+## Quick start (runs offline, no keys)
+
+The toolkit ships with a deterministic rule-based `mock` provider, so the full
+pipeline (template render, few-shot assembly, batch run, local scoring, A/B
+compare) runs with no API keys and no network. This is the default provider.
+
+```bash
+pip install -r requirements.txt   # jinja2, click, sqlmodel, rich, numpy, pyyaml
+python scripts/smoke.py           # or: make smoke
+```
+
+Real output:
+
+```
+====================================================================
+2. mock runner + local scoring (per example, v2 few-shot)
+====================================================================
+review                                               pred      gold      hit
+------------------------------------------------------------------------------
+Best purchase I've made all year, exceeded my exp... positive  positive  OK
+The package arrived smashed and the item didn't e... negative  negative  OK
+It does what it says, no more no less.               neutral   neutral   OK
+...
+Met my expectations exactly, neither thrilled nor... negative  neutral   x
+
+====================================================================
+3. prompt-version comparison (A = v1, B = v2)
+====================================================================
+metric          v1 mean  v2 mean  delta B-A   winner
+------------------------------------------------------
+exact_match       0.000    0.917     +0.917       v2
+contains          0.917    0.917     +0.000      tie
+
+Note: few-shot v2 emits the bare label, so it wins on exact_match;
+verbose v1 still contains the right word, so 'contains' ties.
+```
+
+That delta is the point of the toolkit: the few-shot variant (v2) makes the
+model follow the "label only" instruction, so it wins on `exact_match`, while
+`contains` cannot tell the two apart. The `mock` provider gets 11/12 sentiment
+labels right by keyword rules (one negation case, "neither thrilled nor
+disappointed", trips it), which is why the mean is 0.917 and not a rigged 1.0.
+
+The same thing from the CLI (also offline, mock is the default provider):
+
+```bash
+pet ab prompts/classify_sentiment_v1.j2 prompts/classify_sentiment_v2.j2 \
+    evals/sentiment_small.jsonl --metric exact_match
+```
+
+```
+         A/B compare (exact_match, sentiment_small.jsonl)
+| variant | template              | run_id |  n |  mean | stderr |
+| A       | classify_sentiment_v1 |      1 | 12 | 0.000 |  0.000 |
+| B       | classify_sentiment_v2 |      2 | 12 | 0.917 |  0.083 |
+delta (B - A) = +0.917, winner: B
+```
+
+### What a real LLM adds
+
+The `mock` provider is a stand-in that keeps the plumbing honest offline; it is
+not a language model. Point the exact same templates, eval sets, and scorers at
+a real provider to get real quality numbers:
+
+```bash
+export OPENAI_API_KEY=sk-...
+pet ab prompts/classify_sentiment_v1.j2 prompts/classify_sentiment_v2.j2 \
+    evals/sentiment_small.jsonl --provider openai --metric contains
+```
+
+A real model brings genuine language understanding (the mock only does keyword
+matching and cannot do accurate entity extraction), handles reviews the lexicon
+misses, and produces the token-usage / latency numbers the store records. The
+`mock` path exists so you can develop templates, wire up eval sets, and verify
+the harness before spending a single token.
+
 ## Why
 
 Iterating on prompts by hand is messy. You change a few words, paste into the
@@ -36,12 +112,17 @@ You want to know: which prompt is best on this dataset, by what margin.
 - `exact_match` - output stripped == target (case-insensitive)
 - `contains` - target substring is in output
 - `regex` - output matches a pattern
+- `length` - output length is within `[min_chars, max_chars]` (well-formedness)
 
 ## Providers
 
+- mock (deterministic rule-based, no key/network; the default, powers the offline smoke)
 - OpenAI (chat completions)
 - Anthropic (`claude-instant`, `claude-1`)
-- echo (for tests / local dry runs)
+- echo (returns the prompt verbatim; used by the unit tests)
+
+The `openai` and `anthropic` client libraries are imported lazily inside each
+adapter, so the toolkit installs and runs without them present.
 
 ## CLI
 
@@ -114,5 +195,6 @@ The CI config lives at `ci/test.yml.example`; copy it to
 ## Status
 
 Personal toolkit, small scope. The bundled eval sets are tiny (12 sentiment,
-8 NER examples) and only exist to smoke-test the pipeline end to end; the
-walkthrough notebook exercises the echo provider so it runs offline.
+8 NER examples) and only exist to smoke-test the pipeline end to end. The
+offline smoke (`python scripts/smoke.py`) and the default `mock` provider let
+the whole thing run with no keys; the walkthrough notebook does the same.

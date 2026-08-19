@@ -3,7 +3,12 @@ db:
   path: runs.db
 
 llm:
-  default_provider: openai
+  # `mock` is a deterministic rule-based stand-in that needs no key or network,
+  # so the toolkit runs offline out of the box. Switch to openai / anthropic
+  # (with the matching env var set) for real model runs.
+  default_provider: mock
+  mock:
+    model: mock-rule-based
   openai:
     model: gpt-3.5-turbo
     temperature: 0.0
